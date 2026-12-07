@@ -4,6 +4,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -181,4 +182,20 @@ export const attemptAnswers = pgTable(
     uniqueIndex("attempt_answers_attempt_question_idx").on(t.attemptId, t.questionId),
     index("attempt_answers_user_question_idx").on(t.userId, t.questionId),
   ],
+);
+
+/* ------------------------------ Обрані ------------------------------ */
+
+export const savedQuestions = pgTable(
+  "saved_questions",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.questionId] })],
 );

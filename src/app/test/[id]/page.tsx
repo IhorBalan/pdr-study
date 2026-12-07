@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { correctOptions, finishAttempt, getAnswers, getAttempt, isExpired, loadQuestions } from "@/lib/quiz";
+import { savedAmong, correctOptions, finishAttempt, getAnswers, getAttempt, isExpired, loadQuestions } from "@/lib/quiz";
 import { Loading } from "@/components/ui";
 import { TestRunner } from "@/components/test-runner";
 
@@ -22,7 +22,11 @@ async function TestContent({ params }: { params: PageProps<"/test/[id]">["params
   if (!attempt.finishedAt && isExpired(attempt)) await finishAttempt(user.id, id);
   if (attempt.finishedAt || isExpired(attempt)) redirect(`/results/${id}`);
 
-  const [questions, answers] = await Promise.all([loadQuestions(attempt.questionIds), getAnswers(id)]);
+  const [questions, answers, saved] = await Promise.all([
+    loadQuestions(attempt.questionIds),
+    getAnswers(id),
+    savedAmong(user.id, attempt.questionIds),
+  ]);
   const practice = attempt.mode === "practice";
   const correct = practice ? await correctOptions(answers.map((a) => a.questionId)) : null;
   const initialAnswers = Object.fromEntries(
@@ -41,6 +45,7 @@ async function TestContent({ params }: { params: PageProps<"/test/[id]">["params
       title={attempt.title}
       questions={questions}
       initialAnswers={initialAnswers}
+      initialSaved={saved}
       deadline={attempt.deadlineAt ? attempt.deadlineAt.getTime() : null}
     />
   );

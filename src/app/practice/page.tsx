@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { getCategory } from "@/lib/categories";
-import { sectionProgress, sectionsForCategory } from "@/lib/quiz";
+import { savedCount, sectionProgress, sectionsForCategory } from "@/lib/quiz";
 import { Loading, Page, btnPrimary, btnSecondary, card, sectionHeading } from "@/components/ui";
 import { ProgressBar } from "@/components/progress";
 import { startPractice } from "../actions";
@@ -18,6 +18,7 @@ export default function PracticePage({ searchParams }: PageProps<"/practice">) {
 
 const EMPTY_TEXT: Record<string, string> = {
   mistakes: "Помилок поки немає. Пройдіть кілька тестів, і вони з’являться тут.",
+  saved: "Обраних питань ще немає. Натисніть ☆ «В обрані» біля питання під час тренування.",
   new: "Ви вже відповідали на всі питання категорії. Спробуйте роботу над помилками.",
 };
 
@@ -25,7 +26,11 @@ async function PracticeContent({ searchParams }: { searchParams: PageProps<"/pra
   const user = await requireUser();
   const { empty } = await searchParams;
   const category = getCategory(user.category);
-  const [list, progress] = await Promise.all([sectionsForCategory(category.id), sectionProgress(user.id)]);
+  const [list, progress, saved] = await Promise.all([
+    sectionsForCategory(category.id),
+    sectionProgress(user.id),
+    savedCount(user.id),
+  ]);
   const total = list.reduce((n, s) => n + s.questions, 0);
   const learned = list.reduce((n, s) => n + (progress.get(s.code)?.learned ?? 0), 0);
   const seen = list.reduce((n, s) => n + (progress.get(s.code)?.seen ?? 0), 0);
@@ -56,6 +61,12 @@ async function PracticeContent({ searchParams }: { searchParams: PageProps<"/pra
             <button className={`${btnSecondary} !text-base`}>Мої помилки</button>
           </form>
         </div>
+        <form action={startPractice}>
+          <input type="hidden" name="kind" value="saved" />
+          <button className={`${btnSecondary} !text-base`}>
+            Обрані питання{saved > 0 && <span className="ml-2 text-slate-400">{saved}</span>}
+          </button>
+        </form>
         {emptyText && <p className="text-sm text-slate-600">{emptyText}</p>}
       </div>
 

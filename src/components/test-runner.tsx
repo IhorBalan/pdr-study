@@ -15,7 +15,9 @@ export function TestRunner({
   questions,
   initialAnswers,
   deadline,
+  initialSaved,
 }: {
+  initialSaved: number[];
   attemptId: number;
   mode: "practice" | "exam";
   title: string;
@@ -30,6 +32,7 @@ export function TestRunner({
   const [pending, startTransition] = useTransition();
   const [finishing, startFinishing] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(() => new Set(initialSaved));
   const exam = mode === "exam";
 
   const q = questions[index];
@@ -96,6 +99,15 @@ export function TestRunner({
         correct={answer?.correct}
         onChoose={choose}
         disabled={!!answer || pending || finishing}
+        saved={saved.has(q.id)}
+        onSavedChange={(on) =>
+          setSaved((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(q.id);
+            else next.delete(q.id);
+            return next;
+          })
+        }
       />
 
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}

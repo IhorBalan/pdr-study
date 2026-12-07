@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { QuizQuestion } from "@/lib/quiz";
 import { ruleLink } from "@/lib/rules";
+import { SaveButton } from "./save-button";
 
 type OptionState = "idle" | "chosen" | "correct" | "wrong" | "missed";
 
@@ -22,7 +23,12 @@ export function QuestionView({
   correct,
   onChoose,
   disabled,
+  saved,
+  onSavedChange,
 }: {
+  /** Якщо задано — показуємо зірочку "в обрані" */
+  saved?: boolean;
+  onSavedChange?: (saved: boolean) => void;
   q: QuizQuestion;
   chosen?: number;
   correct?: number;
@@ -54,9 +60,12 @@ export function QuestionView({
 
   return (
     <div>
-      <p className="text-xs font-medium text-slate-500">
-        Розділ {q.sectionCode} · питання {q.number}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-slate-500">
+          Розділ {q.sectionCode} · питання {q.number}
+        </p>
+        {saved !== undefined && <SaveButton key={q.id} questionId={q.id} initial={saved} onChange={onSavedChange} />}
+      </div>
       <p className="mt-1 text-lg font-semibold leading-snug">{q.text}</p>
       {images(0)}
       <div className="mt-3 flex flex-col gap-2">

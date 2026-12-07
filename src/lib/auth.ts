@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
@@ -53,6 +54,8 @@ export async function destroySession() {
 export async function getUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
+  // Далі читаємо поточний час (термін сесії, таймер іспиту) — лише під час запиту
+  await io();
   const [row] = await getDb()
     .select({ id: schema.users.id, email: schema.users.email, category: schema.users.category })
     .from(schema.sessions)

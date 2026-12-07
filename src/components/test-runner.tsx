@@ -74,30 +74,21 @@ export function TestRunner({
         {deadline && <Timer deadline={deadline} onExpire={finish} />}
       </header>
 
-      <nav className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
-        {questions.map((qq, i) => {
-          const a = answers[qq.id];
-          const color = !a
+      <QuestionGrid
+        count={questions.length}
+        index={index}
+        onSelect={setIndex}
+        colorOf={(i) => {
+          const a = answers[questions[i].id];
+          return !a
             ? "bg-white border-slate-300 text-slate-700"
             : exam
               ? "bg-slate-700 border-slate-700 text-white"
               : a.isCorrect
                 ? "bg-green-600 border-green-600 text-white"
                 : "bg-red-600 border-red-600 text-white";
-          return (
-            <button
-              key={qq.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              className={`h-9 min-w-9 shrink-0 rounded-lg border text-sm font-semibold ${color} ${
-                i === index ? "ring-2 ring-blue-600 ring-offset-1" : ""
-              }`}
-            >
-              {i + 1}
-            </button>
-          );
-        })}
-      </nav>
+        }}
+      />
 
       <QuestionView
         q={q}
@@ -116,16 +107,25 @@ export function TestRunner({
       {answer && exam && <p className="mt-3 text-sm text-slate-500">Відповідь збережено.</p>}
 
       <div className="mt-auto flex flex-col gap-3 pt-6">
-        {!allAnswered && (
+        <div className="flex gap-3">
+          <button
+            type="button"
+            aria-label="Попереднє питання"
+            className={`${btnSecondary} !w-16 shrink-0`}
+            onClick={() => setIndex(index > 0 ? index - 1 : questions.length - 1)}
+            disabled={finishing}
+          >
+            ←
+          </button>
           <button
             type="button"
             className={answer ? btnPrimary : btnSecondary}
             onClick={() => setIndex(index + 1 < questions.length ? index + 1 : 0)}
             disabled={finishing}
           >
-            {answer ? "Далі" : "Пропустити"}
+            {answer ? "Далі →" : "Пропустити →"}
           </button>
-        )}
+        </div>
         {(allAnswered || answeredCount > 0) && (
           <button
             type="button"
@@ -165,5 +165,56 @@ function Timer({ deadline, onExpire }: { deadline: number; onExpire: () => void 
     >
       {m}:{s}
     </span>
+  );
+}
+
+/** Сітка номерів питань. До 20 питань (іспит) — завжди відкрита, інакше розгортається. */
+function QuestionGrid({
+  count,
+  index,
+  onSelect,
+  colorOf,
+}: {
+  count: number;
+  index: number;
+  onSelect: (i: number) => void;
+  colorOf: (i: number) => string;
+}) {
+  const collapsible = count > 20;
+  const [open, setOpen] = useState(!collapsible);
+  return (
+    <div className="mb-4">
+      {collapsible && (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="mb-2 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
+        >
+          Питання {index + 1} з {count}
+          <span className="text-slate-400">{open ? "Сховати ▴" : "Усі питання ▾"}</span>
+        </button>
+      )}
+      {open && (
+        <div className="grid grid-cols-10 gap-1">
+          {Array.from({ length: count }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                onSelect(i);
+                if (collapsible) setOpen(false);
+              }}
+              aria-label={`Питання ${i + 1}`}
+              aria-current={i === index ? "step" : undefined}
+              className={`h-8 rounded-md border text-xs font-semibold tabular-nums ${colorOf(i)} ${
+                i === index ? "ring-2 ring-blue-600 ring-offset-1" : ""
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

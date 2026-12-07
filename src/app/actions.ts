@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { createSession, destroySession, getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { isCategoryId } from "@/lib/categories";
+import { safeNext } from "@/lib/next-path";
 import { createExam, createPractice, finishAttempt, saveAnswer, type AnswerResult } from "@/lib/quiz";
 
 export type FormState = { error?: string; email?: string } | undefined;
@@ -47,13 +48,27 @@ export async function logout() {
   redirect("/login");
 }
 
+export type PasswordState = { error?: string; ok?: boolean } | undefined;
+
+export async function changePassword(_: PasswordState, form: FormData): Promise<PasswordState> {
+  const user = await requireUser();
+  const current = String(form.get("current") ?? "");
+  const next = String(form.get("next") ?? "");
+  if (next.length < 8) return { error: "Новий пароль має містити щонайменше 8 символів." };
+  const db = getDb();
+  const [row] = await db.select({ hash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, user.id));
+  if (!row || !(await verifyPassword(current, row.hash))) return { error: "Поточний пароль неправильний." };
+  await db.update(schema.users).set({ passwordHash: await hashPassword(next) }).where(eq(schema.users.id, user.id));
+  return { ok: true };
+}
+
 export async function setCategory(form: FormData) {
   const user = await requireUser();
   const category = form.get("category");
   if (isCategoryId(category)) {
     await getDb().update(schema.users).set({ category }).where(eq(schema.users.id, user.id));
   }
-  redirect("/");
+  redirect(safeNext(form.get("next")));
 }
 
 export async function startExam() {

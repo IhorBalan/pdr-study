@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getUser } from "@/lib/auth";
 import { EXAM_MAX_MISTAKES, EXAM_MINUTES, EXAM_QUESTIONS, getCategory } from "@/lib/categories";
 import { Loading, Page, btnPrimary, btnSecondary } from "@/components/ui";
-import { logout, startExam } from "./actions";
+import { startExam, startPractice } from "./actions";
 
 export default function Home() {
   return (
@@ -19,18 +19,13 @@ async function HomeContent() {
   const category = getCategory(user.category);
 
   return (
-    <Page>
-      <header className="mb-6 flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-wide text-blue-700">ПДР України</p>
-          <p className="mt-1 truncate text-sm text-slate-500">{user.email}</p>
-        </div>
-        <form action={logout}>
-          <button className="rounded-lg px-2 py-1 text-sm font-medium text-slate-500 active:bg-slate-200">Вийти</button>
-        </form>
+    <Page nav="home">
+      <header className="mb-6">
+        <p className="text-sm font-medium uppercase tracking-wide text-blue-700">ПДР України</p>
+        <h1 className="mt-1 text-2xl font-bold">Готуємося до іспиту</h1>
       </header>
 
-      <Link href="/category" className="mb-6 flex items-center justify-between rounded-2xl bg-blue-50 px-4 py-3">
+      <Link href="/category?next=/" className="mb-6 flex items-center justify-between rounded-2xl bg-blue-50 px-4 py-3">
         <span>
           <span className="block text-xs text-slate-500">Категорія</span>
           <span className="text-lg font-bold">{category.label}</span>
@@ -40,8 +35,12 @@ async function HomeContent() {
       </Link>
 
       <div className="flex flex-col gap-3">
-        <Link href="/practice" className={btnPrimary}>
-          Тренування
+        <form action={startPractice}>
+          <input type="hidden" name="kind" value="random" />
+          <button className={btnPrimary}>20 випадкових питань</button>
+        </form>
+        <Link href="/practice" className={btnSecondary}>
+          Тренування за розділами
         </Link>
         <form action={startExam}>
           <button className={btnSecondary}>Іспит як у сервісному центрі</button>
@@ -49,15 +48,6 @@ async function HomeContent() {
         <p className="px-1 text-sm text-slate-500">
           Іспит: {EXAM_QUESTIONS} питань, {EXAM_MINUTES} хвилин, можна помилитися не більше {EXAM_MAX_MISTAKES} разів.
         </p>
-      </div>
-
-      <div className="mt-8 grid grid-cols-2 gap-3">
-        <Link href="/history" className="rounded-2xl border border-slate-200 bg-white p-4 font-semibold">
-          Історія спроб
-        </Link>
-        <Link href="/stats" className="rounded-2xl border border-slate-200 bg-white p-4 font-semibold">
-          Статистика
-        </Link>
       </div>
     </Page>
   );

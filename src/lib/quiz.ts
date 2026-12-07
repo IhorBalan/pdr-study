@@ -288,3 +288,12 @@ export async function getStats(userId: number) {
   ).rows as { code: string; title: string; total: number; correct: number }[];
   return { totals, exams, missed, weakSections };
 }
+
+export async function recentExams(userId: number) {
+  return getDb()
+    .select()
+    .from(attempts)
+    .where(and(eq(attempts.userId, userId), eq(attempts.mode, "exam")))
+    .orderBy(desc(attempts.startedAt))
+    .limit(10);
+}

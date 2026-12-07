@@ -10,7 +10,7 @@ import { startExam } from "../../actions";
 
 export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
   return (
-    <Page title="Результат" back="/history">
+    <Page title="Результат" back="/history" nav="stats">
       <Suspense fallback={<Loading />}>
         <ResultsContent params={params} />
       </Suspense>
@@ -75,8 +75,8 @@ async function ResultsContent({ params }: { params: PageProps<"/results/[id]">["
             Ще тренування
           </Link>
         )}
-        <Link href="/" className={btnSecondary}>
-          На головну
+        <Link href={exam ? "/exam" : "/"} className={btnSecondary}>
+          {exam ? "До іспитів" : "На головну"}
         </Link>
       </div>
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { getStats } from "@/lib/quiz";
@@ -6,7 +7,7 @@ import { startPractice } from "../actions";
 
 export default function StatsPage() {
   return (
-    <Page title="Статистика" back="/">
+    <Page title="Статистика" nav="stats">
       <Suspense fallback={<Loading />}>
         <StatsContent />
       </Suspense>
@@ -19,10 +20,22 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 async function StatsContent() {
   const user = await requireUser();
   const { totals, exams, missed, weakSections } = await getStats(user.id);
-  if (!totals.answered) return <p className="text-slate-600">Статистика з’явиться після першого тесту.</p>;
+  const historyLink = (
+    <Link href="/history" className={`${card} mb-4 flex items-center justify-between font-semibold active:bg-slate-50`}>
+      Історія спроб <span className="text-slate-400">›</span>
+    </Link>
+  );
+  if (!totals.answered)
+    return (
+      <>
+        {historyLink}
+        <p className="text-slate-600">Статистика з’явиться після першого тесту.</p>
+      </>
+    );
 
   return (
     <>
+      {historyLink}
       <div className="grid grid-cols-2 gap-3">
         <Tile value={`${pct(totals.correct, totals.answered)}%`} label="правильних відповідей" />
         <Tile value={String(totals.answered)} label="відповідей усього" />

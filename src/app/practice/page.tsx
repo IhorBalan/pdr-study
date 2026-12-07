@@ -7,7 +7,7 @@ import { startPractice } from "../actions";
 
 export default function PracticePage({ searchParams }: PageProps<"/practice">) {
   return (
-    <Page title="Тренування" back="/">
+    <Page title="Тренування" nav="practice">
       <Suspense fallback={<Loading />}>
         <PracticeContent searchParams={searchParams} />
       </Suspense>

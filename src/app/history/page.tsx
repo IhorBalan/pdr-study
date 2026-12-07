@@ -6,7 +6,7 @@ import { Loading, Page, formatDate } from "@/components/ui";
 
 export default function HistoryPage() {
   return (
-    <Page title="Історія спроб" back="/">
+    <Page title="Історія спроб" back="/stats" nav="stats">
       <Suspense fallback={<Loading />}>
         <HistoryList />
       </Suspense>

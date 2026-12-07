@@ -2,25 +2,28 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/categories";
 import { Loading, Page } from "@/components/ui";
+import { safeNext } from "@/lib/next-path";
 import { setCategory } from "../actions";
 
-export default function CategoryPage() {
+export default function CategoryPage({ searchParams }: PageProps<"/category">) {
   return (
-    <Page title="Категорія посвідчення" back="/">
+    <Page title="Категорія посвідчення" back="/settings" nav="profile">
       <p className="mb-4 text-sm text-slate-600">
         Розділи 1–39 спільні для всіх категорій. До них додаються 4 розділи для обраної категорії.
       </p>
       <Suspense fallback={<Loading />}>
-        <CategoryList />
+        <CategoryList searchParams={searchParams} />
       </Suspense>
     </Page>
   );
 }
 
-async function CategoryList() {
+async function CategoryList({ searchParams }: { searchParams: PageProps<"/category">["searchParams"] }) {
   const user = await requireUser();
+  const { next } = await searchParams;
   return (
     <form action={setCategory} className="flex flex-col gap-2">
+      <input type="hidden" name="next" value={safeNext(next)} />
       {CATEGORIES.map((c) => (
         <button
           key={c.id}

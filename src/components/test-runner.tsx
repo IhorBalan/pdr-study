@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useAutoNext } from "@/lib/prefs";
 import { answerQuestion, finishTest } from "@/app/actions";
 import type { QuizQuestion } from "@/lib/quiz";
 import { QuestionView, RuleLink } from "./question-view";
@@ -28,7 +29,18 @@ export function TestRunner({
 }) {
   const [answers, setAnswers] = useState(initialAnswers);
   const firstOpen = questions.findIndex((q) => !initialAnswers[q.id]);
-  const [index, setIndex] = useState(firstOpen === -1 ? 0 : firstOpen);
+  const [index, setIndexRaw] = useState(firstOpen === -1 ? 0 : firstOpen);
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const [autoNext] = useAutoNext();
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Перехід до питання: скасовуємо автоперехід і прокручуємо вгору */
+  const setIndex = (i: number) => {
+    if (autoTimer.current) clearTimeout(autoTimer.current);
+    autoTimer.current = null;
+    setConfirmFinish(false);
+    setIndexRaw(i);
+    window.scrollTo({ top: 0 });
+  };
   const [pending, startTransition] = useTransition();
   const [finishing, startFinishing] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +63,7 @@ export function TestRunner({
   };
 
   const choose = (option: number) => {
-    if (answer || pending) return;
+    if (answer || pending || finishing || !q.options.some((o) => o.number === option)) return;
     setError(null);
     startTransition(async () => {
       const res = await answerQuestion(attemptId, q.id, option);
@@ -66,9 +78,33 @@ export function TestRunner({
         const ni = nextOpen(index, next);
         if (ni === -1) finish();
         else setIndex(ni);
+      } else if (autoNext && res.isCorrect) {
+        const ni = nextOpen(index, next);
+        if (ni !== -1) autoTimer.current = setTimeout(() => setIndex(ni), 700);
       }
     });
   };
+
+  const prev = () => setIndex(index > 0 ? index - 1 : questions.length - 1);
+  const next = () => setIndex(index + 1 < questions.length ? index + 1 : 0);
+
+  // Клавіатура на компʼютері: 1–9 — варіант, ← / → — попереднє / наступне питання
+  const keys = useRef({ choose, prev, next });
+  useEffect(() => {
+    keys.current = { choose, prev, next };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, textarea")) return;
+      if (/^[1-9]$/.test(e.key)) keys.current.choose(Number(e.key));
+      else if (e.key === "ArrowRight") keys.current.next();
+      else if (e.key === "ArrowLeft") keys.current.prev();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-6 pt-4">
@@ -125,7 +161,7 @@ export function TestRunner({
             type="button"
             aria-label="Попереднє питання"
             className={`${btnSecondary} !w-16 shrink-0`}
-            onClick={() => setIndex(index > 0 ? index - 1 : questions.length - 1)}
+            onClick={prev}
             disabled={finishing}
           >
             ←
@@ -133,21 +169,37 @@ export function TestRunner({
           <button
             type="button"
             className={answer ? btnPrimary : btnSecondary}
-            onClick={() => setIndex(index + 1 < questions.length ? index + 1 : 0)}
+            onClick={next}
             disabled={finishing}
           >
             {answer ? "Далі →" : "Пропустити →"}
           </button>
         </div>
-        {(allAnswered || answeredCount > 0) && (
-          <button
-            type="button"
-            className={allAnswered ? btnPrimary : "h-12 text-base font-semibold text-slate-600"}
-            onClick={finish}
-            disabled={finishing}
-          >
-            {finishing ? "Завершуємо…" : allAnswered ? "Показати результат" : "Завершити достроково"}
+        {allAnswered ? (
+          <button type="button" className={btnPrimary} onClick={finish} disabled={finishing}>
+            {finishing ? "Завершуємо…" : "Показати результат"}
           </button>
+        ) : confirmFinish ? (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+            <p className="text-sm font-semibold">Завершити зараз?</p>
+            <p className="mt-1 text-sm text-slate-600">
+              Без відповіді: {questions.length - answeredCount}.{exam && " У іспиті вони рахуються як помилки."}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" className="h-11 rounded-xl bg-white font-semibold text-slate-700" onClick={() => setConfirmFinish(false)}>
+                Продовжити
+              </button>
+              <button type="button" className="h-11 rounded-xl bg-amber-600 font-semibold text-white" onClick={finish} disabled={finishing}>
+                {finishing ? "Завершуємо…" : "Завершити"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          answeredCount > 0 && (
+            <button type="button" className="h-12 text-base font-semibold text-slate-600" onClick={() => setConfirmFinish(true)}>
+              Завершити достроково
+            </button>
+          )
         )}
         <p className="text-center text-sm text-slate-500">
           Відповіли: {answeredCount} з {questions.length}

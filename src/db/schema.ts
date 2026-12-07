@@ -98,3 +98,87 @@ export const importMeta = pgTable("import_meta", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ---------------------------- Користувачі ---------------------------- */
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  /** Завжди в нижньому регістрі */
+  email: text("email").notNull().unique(),
+  /** scrypt: "salt:hash" у hex */
+  passwordHash: text("password_hash").notNull(),
+  /** Обрана категорія посвідчення: A, B, C, D, E, T (див. src/lib/categories.ts) */
+  category: text("category").notNull().default("B"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    /** sha256 від токена з cookie — сам токен у базі не зберігаємо */
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/* ------------------------------ Спроби ------------------------------ */
+
+export const attemptMode = pgEnum("attempt_mode", [
+  /** Тренування: відповідь видно одразу */
+  "practice",
+  /** Іспит у форматі ГСЦ: 20 питань, 20 хвилин, не більше 2 помилок */
+  "exam",
+]);
+
+export const attempts = pgTable(
+  "attempts",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    mode: attemptMode("mode").notNull(),
+    category: text("category").notNull(),
+    /** Короткий опис набору питань: "Розділ 14", "Мої помилки", "Випадкові питання" */
+    title: text("title").notNull(),
+    /** Питання у порядку показу */
+    questionIds: integer("question_ids").array().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Лише для іспиту */
+    deadlineAt: timestamp("deadline_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    correctCount: integer("correct_count").notNull().default(0),
+    wrongCount: integer("wrong_count").notNull().default(0),
+    /** Лише для іспиту, після завершення */
+    passed: boolean("passed"),
+  },
+  (t) => [index("attempts_user_idx").on(t.userId, t.startedAt)],
+);
+
+export const attemptAnswers = pgTable(
+  "attempt_answers",
+  {
+    id: serial("id").primaryKey(),
+    attemptId: integer("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+    /** Дублюємо для швидкої статистики */
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    chosenOption: integer("chosen_option").notNull(),
+    isCorrect: boolean("is_correct").notNull(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("attempt_answers_attempt_question_idx").on(t.attemptId, t.questionId),
+    index("attempt_answers_user_question_idx").on(t.userId, t.questionId),
+  ],
+);

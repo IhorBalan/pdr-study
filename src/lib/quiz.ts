@@ -30,6 +30,47 @@ export async function sectionsForCategory(category: string) {
     .orderBy(asc(sections.position));
 }
 
+function categorySectionNumbers(category: string) {
+  return [...Array.from({ length: COMMON_SECTION_MAX }, (_, i) => i + 1), ...getCategory(category).sections];
+}
+
+/**
+ * Прогрес по розділах: "вивчене" питання — те, на яке остання відповідь була правильною.
+ * Повертає Map(код розділу → { learned, seen }).
+ */
+export async function sectionProgress(userId: number) {
+  const rows = (
+    await getDb().execute(sql`
+      select s.code,
+        count(*)::int as seen,
+        count(*) filter (where last.is_correct)::int as learned
+      from (
+        select distinct on (question_id) question_id, is_correct
+        from attempt_answers where user_id = ${userId}
+        order by question_id, answered_at desc
+      ) last
+      join questions q on q.id = last.question_id
+      join sections s on s.id = q.section_id
+      group by s.code
+    `)
+  ).rows as { code: string; seen: number; learned: number }[];
+  return new Map(rows.map((r) => [r.code, { seen: r.seen, learned: r.learned }]));
+}
+
+/** Загальний прогрес для категорії */
+export async function categoryProgress(userId: number, category: string) {
+  const [list, progress] = await Promise.all([sectionsForCategory(category), sectionProgress(userId)]);
+  let total = 0;
+  let learned = 0;
+  let seen = 0;
+  for (const s of list) {
+    total += s.questions;
+    learned += progress.get(s.code)?.learned ?? 0;
+    seen += progress.get(s.code)?.seen ?? 0;
+  }
+  return { total, learned, seen, mistakes: seen - learned };
+}
+
 async function randomQuestionIds(sectionNumbers: number[], count: number) {
   const rows = await getDb()
     .select({ id: questions.id })
@@ -70,17 +111,36 @@ export async function createExam(userId: number, category: CategoryId) {
   });
 }
 
-export type PracticeSource = { kind: "random" } | { kind: "section"; code: string } | { kind: "mistakes" };
+export type PracticeSource =
+  | { kind: "random" }
+  | { kind: "new" }
+  | { kind: "section"; code: string }
+  | { kind: "mistakes" };
 
 /** Повертає id спроби або null, якщо питань немає (напр. ще немає помилок) */
 export async function createPractice(userId: number, category: CategoryId, source: PracticeSource) {
-  const cat = getCategory(category);
   let ids: number[] = [];
   let title = "";
   if (source.kind === "random") {
-    const nums = [...Array.from({ length: COMMON_SECTION_MAX }, (_, i) => i + 1), ...cat.sections];
-    ids = await randomQuestionIds(nums, PRACTICE_QUESTIONS);
+    ids = await randomQuestionIds(categorySectionNumbers(category), PRACTICE_QUESTIONS);
     title = "Випадкові питання";
+  } else if (source.kind === "new") {
+    // Питання категорії, на які користувач ще жодного разу не відповідав
+    const rows = await getDb()
+      .select({ id: questions.id })
+      .from(questions)
+      .innerJoin(sections, eq(sections.id, questions.sectionId))
+      .where(
+        and(
+          inArray(sections.number, categorySectionNumbers(category)),
+          isNotNull(questions.correctOption),
+          sql`not exists (select 1 from attempt_answers aa where aa.user_id = ${userId} and aa.question_id = ${questions.id})`,
+        ),
+      )
+      .orderBy(sql`random()`)
+      .limit(PRACTICE_QUESTIONS);
+    ids = rows.map((r) => r.id);
+    title = "Нові питання";
   } else if (source.kind === "section") {
     const [section] = await getDb().select().from(sections).where(eq(sections.code, source.code));
     if (!section) return null;

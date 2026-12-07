@@ -87,9 +87,11 @@ export async function startPractice(form: FormData) {
       ? { kind: "section" as const, code: String(form.get("code") ?? "") }
       : kind === "mistakes"
         ? { kind: "mistakes" as const }
-        : { kind: "random" as const };
+        : kind === "new"
+          ? { kind: "new" as const }
+          : { kind: "random" as const };
   const id = await createPractice(user.id, category, source);
-  if (!id) redirect("/practice?empty=1");
+  if (!id) redirect(`/practice?empty=${source.kind}`);
   redirect(`/test/${id}`);
 }
 

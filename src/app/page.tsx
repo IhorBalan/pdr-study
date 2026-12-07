@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getUser } from "@/lib/auth";
 import { EXAM_MAX_MISTAKES, EXAM_MINUTES, EXAM_QUESTIONS, getCategory } from "@/lib/categories";
-import { Loading, Page, btnPrimary, btnSecondary } from "@/components/ui";
+import { Loading, Page, btnPrimary, btnSecondary, card } from "@/components/ui";
+import { ProgressBar } from "@/components/progress";
+import { categoryProgress } from "@/lib/quiz";
 import { startExam, startPractice } from "./actions";
 
 export default function Home() {
@@ -17,6 +19,7 @@ async function HomeContent() {
   const user = await getUser();
   if (!user) return <Landing />;
   const category = getCategory(user.category);
+  const progress = await categoryProgress(user.id, category.id);
 
   return (
     <Page nav="home">
@@ -32,6 +35,18 @@ async function HomeContent() {
           <span className="ml-2 text-sm text-slate-600">{category.description}</span>
         </span>
         <span className="text-sm font-semibold text-blue-700">Змінити</span>
+      </Link>
+
+      <Link href="/practice" className={`${card} mb-6 block active:bg-slate-50`}>
+        <div className="mb-2 flex items-baseline justify-between">
+          <span className="font-semibold">Ваш прогрес</span>
+          <span className="text-2xl font-bold">{progress.total ? Math.round((progress.learned / progress.total) * 100) : 0}%</span>
+        </div>
+        <ProgressBar learned={progress.learned} seen={progress.seen} total={progress.total} />
+        <p className="mt-2 text-sm text-slate-600">
+          Вивчено {progress.learned} з {progress.total} питань
+          {progress.mistakes > 0 && ` · помилок ${progress.mistakes}`}
+        </p>
       </Link>
 
       <div className="flex flex-col gap-3">

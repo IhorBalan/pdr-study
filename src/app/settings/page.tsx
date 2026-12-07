@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { getCategory } from "@/lib/categories";
 import { Loading, Page, card, sectionHeading } from "@/components/ui";
 import { PasswordForm } from "@/components/password-form";
+import { AutoNextToggle } from "@/components/auto-next-toggle";
 import { logout } from "../actions";
 
 export default function SettingsPage() {
@@ -35,6 +36,10 @@ async function SettingsContent() {
         </span>
         <span className="text-slate-400">›</span>
       </Link>
+
+      <div className="mt-3">
+        <AutoNextToggle />
+      </div>
 
       <h2 className={sectionHeading}>Пароль</h2>
       <PasswordForm />

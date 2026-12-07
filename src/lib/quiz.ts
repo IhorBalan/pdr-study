@@ -11,7 +11,7 @@ import {
   type CategoryId,
 } from "./categories";
 
-const { sections, questions, options, questionImages, attempts, attemptAnswers } = schema;
+const { sections, questions, options, questionImages, attempts, attemptAnswers, savedQuestions } = schema;
 
 /** Розділи, доступні для категорії: спільні 1–39 + додаткові розділи категорії */
 export async function sectionsForCategory(category: string) {
@@ -115,7 +115,8 @@ export type PracticeSource =
   | { kind: "random" }
   | { kind: "new" }
   | { kind: "section"; code: string }
-  | { kind: "mistakes" };
+  | { kind: "mistakes" }
+  | { kind: "saved" };
 
 /** Повертає id спроби або null, якщо питань немає (напр. ще немає помилок) */
 export async function createPractice(userId: number, category: CategoryId, source: PracticeSource) {
@@ -151,6 +152,13 @@ export async function createPractice(userId: number, category: CategoryId, sourc
       .orderBy(asc(questions.number));
     ids = rows.map((r) => r.id);
     title = `Розділ ${section.code}. ${section.title}`;
+  } else if (source.kind === "saved") {
+    const rows = await getDb()
+      .select({ id: savedQuestions.questionId })
+      .from(savedQuestions)
+      .where(eq(savedQuestions.userId, userId));
+    ids = shuffle(rows.map((r) => r.id));
+    title = "Обрані питання";
   } else {
     // Питання, на які остання відповідь користувача була неправильною
     const rows = await getDb().execute(sql`
@@ -357,4 +365,34 @@ export async function recentExams(userId: number) {
     .where(and(eq(attempts.userId, userId), eq(attempts.mode, "exam")))
     .orderBy(desc(attempts.startedAt))
     .limit(10);
+}
+
+/* ------------------------------ Обрані ------------------------------ */
+
+/** Які з ids користувач зберіг в обрані */
+export async function savedAmong(userId: number, ids: number[]) {
+  if (!ids.length) return [];
+  const rows = await getDb()
+    .select({ id: savedQuestions.questionId })
+    .from(savedQuestions)
+    .where(and(eq(savedQuestions.userId, userId), inArray(savedQuestions.questionId, ids)));
+  return rows.map((r) => r.id);
+}
+
+export async function savedCount(userId: number) {
+  const [row] = await getDb()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(savedQuestions)
+    .where(eq(savedQuestions.userId, userId));
+  return row?.n ?? 0;
+}
+
+export async function setSaved(userId: number, questionId: number, saved: boolean) {
+  if (saved) {
+    await getDb().insert(savedQuestions).values({ userId, questionId }).onConflictDoNothing();
+  } else {
+    await getDb()
+      .delete(savedQuestions)
+      .where(and(eq(savedQuestions.userId, userId), eq(savedQuestions.questionId, questionId)));
+  }
 }

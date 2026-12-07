@@ -6,7 +6,7 @@ import { getDb, schema } from "@/db";
 import { createSession, destroySession, getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { isCategoryId } from "@/lib/categories";
 import { safeNext } from "@/lib/next-path";
-import { createExam, createPractice, finishAttempt, saveAnswer, type AnswerResult } from "@/lib/quiz";
+import { createExam, createPractice, finishAttempt, saveAnswer, setSaved, type AnswerResult } from "@/lib/quiz";
 
 export type FormState = { error?: string; email?: string } | undefined;
 
@@ -89,7 +89,9 @@ export async function startPractice(form: FormData) {
         ? { kind: "mistakes" as const }
         : kind === "new"
           ? { kind: "new" as const }
-          : { kind: "random" as const };
+          : kind === "saved"
+            ? { kind: "saved" as const }
+            : { kind: "random" as const };
   const id = await createPractice(user.id, category, source);
   if (!id) redirect(`/practice?empty=${source.kind}`);
   redirect(`/test/${id}`);
@@ -105,4 +107,10 @@ export async function finishTest(attemptId: number) {
   const user = await requireUser();
   await finishAttempt(user.id, attemptId);
   redirect(`/results/${attemptId}`);
+}
+
+export async function toggleSaved(questionId: number, saved: boolean) {
+  const user = await getUser();
+  if (!user || !Number.isInteger(questionId)) return;
+  await setSaved(user.id, questionId, saved);
 }

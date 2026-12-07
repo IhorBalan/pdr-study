@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { EXAM_MAX_MISTAKES } from "@/lib/categories";
-import { correctOptions, getAnswers, getAttempt, loadQuestions } from "@/lib/quiz";
+import { savedAmong, correctOptions, getAnswers, getAttempt, loadQuestions } from "@/lib/quiz";
 import { Loading, Page, btnPrimary, btnSecondary, card } from "@/components/ui";
 import { QuestionView, RuleLink } from "@/components/question-view";
 import { startExam } from "../../actions";
@@ -26,10 +26,11 @@ async function ResultsContent({ params }: { params: PageProps<"/results/[id]">["
   if (!attempt) notFound();
   if (!attempt.finishedAt) redirect(`/test/${id}`);
 
-  const [questions, answers, correct] = await Promise.all([
+  const [questions, answers, correct, saved] = await Promise.all([
     loadQuestions(attempt.questionIds),
     getAnswers(id),
     correctOptions(attempt.questionIds),
+    savedAmong(user.id, attempt.questionIds),
   ]);
   const byQ = new Map(answers.map((a) => [a.questionId, a]));
   const total = attempt.questionIds.length;
@@ -93,7 +94,7 @@ async function ResultsContent({ params }: { params: PageProps<"/results/[id]">["
               >
                 {!a ? "Без відповіді" : a.isCorrect ? "Правильно" : "Помилка"}
               </p>
-              <QuestionView q={q} chosen={a?.chosenOption} correct={correct.get(q.id)} />
+              <QuestionView q={q} chosen={a?.chosenOption} correct={correct.get(q.id)} saved={saved.includes(q.id)} />
               {!a?.isCorrect && <RuleLink q={q} />}
             </div>
           );

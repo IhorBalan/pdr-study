@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { EXAM_MAX_MISTAKES } from "@/lib/categories";
 import { correctOptions, getAnswers, getAttempt, loadQuestions } from "@/lib/quiz";
 import { Loading, Page, btnPrimary, btnSecondary, card } from "@/components/ui";
-import { QuestionView } from "@/components/question-view";
+import { QuestionView, RuleLink } from "@/components/question-view";
 import { startExam } from "../../actions";
 
 export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
@@ -94,6 +94,7 @@ async function ResultsContent({ params }: { params: PageProps<"/results/[id]">["
                 {!a ? "Без відповіді" : a.isCorrect ? "Правильно" : "Помилка"}
               </p>
               <QuestionView q={q} chosen={a?.chosenOption} correct={correct.get(q.id)} />
+              {!a?.isCorrect && <RuleLink q={q} />}
             </div>
           );
         })}

@@ -110,6 +110,7 @@ export async function createPractice(userId: number, category: CategoryId, sourc
 export type QuizQuestion = {
   id: number;
   sectionCode: string;
+  sectionTitle: string;
   number: number;
   text: string;
   options: { number: number; text: string }[];
@@ -122,7 +123,7 @@ export async function loadQuestions(ids: number[]): Promise<QuizQuestion[]> {
   const db = getDb();
   const [qs, opts, imgs] = await Promise.all([
     db
-      .select({ id: questions.id, number: questions.number, text: questions.text, sectionCode: sections.code })
+      .select({ id: questions.id, number: questions.number, text: questions.text, sectionCode: sections.code, sectionTitle: sections.title })
       .from(questions)
       .innerJoin(sections, eq(sections.id, questions.sectionId))
       .where(inArray(questions.id, ids)),

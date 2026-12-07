@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { QuizQuestion } from "@/lib/quiz";
+import { ruleLink } from "@/lib/rules";
 
 type OptionState = "idle" | "chosen" | "correct" | "wrong" | "missed";
 
@@ -87,5 +88,26 @@ export function QuestionView({
         })}
       </div>
     </div>
+  );
+}
+
+/** Посилання на розділ ПДР, якщо його можна визначити надійно */
+export function RuleLink({ q }: { q: QuizQuestion }) {
+  const rule = ruleLink(q.sectionCode);
+  if (!rule) return null;
+  const title = q.sectionTitle.charAt(0) + q.sectionTitle.slice(1).toLowerCase();
+  return (
+    <a
+      href={rule.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800 active:bg-blue-100"
+    >
+      <span>
+        <span className="block font-semibold">Повторити правило: {rule.label}</span>
+        <span className="line-clamp-1 text-blue-700/80">{title}</span>
+      </span>
+      <span aria-hidden>↗</span>
+    </a>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { answerQuestion, finishTest } from "@/app/actions";
 import type { QuizQuestion } from "@/lib/quiz";
-import { QuestionView } from "./question-view";
+import { QuestionView, RuleLink } from "./question-view";
 import { btnPrimary, btnSecondary } from "./ui";
 
 type Answer = { chosen: number; isCorrect?: boolean; correct?: number };
@@ -104,6 +104,7 @@ export function TestRunner({
           {answer.isCorrect ? "Правильно!" : "Неправильно"}
         </p>
       )}
+      {answer && !exam && !answer.isCorrect && <RuleLink q={q} />}
       {answer && exam && <p className="mt-3 text-sm text-slate-500">Відповідь збережено.</p>}
 
       <div className="mt-auto flex flex-col gap-3 pt-6">
